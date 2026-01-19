@@ -17,6 +17,14 @@
 *   **🔔 Profit/Loss Monitoring**: Real-time monitoring of portfolio performance with support for **PushPlus**, **DingTalk**, **Feishu**, **WeCom** notifications.
 *   **📝 Strategy Backtesting**: Built-in simple backtesting framework to verify historical performance of strategies.
 
+## 📸 Screenshots
+
+### 📈 K-Line Mode (Daily)
+![K-Line Demo](docs/images/kline_demo.png)
+
+### 📉 Intraday Trend Mode
+![Trend Demo](docs/images/trend_demo.png)
+
 ## 🚀 Quick Start
 
 ### 1. Requirements
