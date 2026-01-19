@@ -1,0 +1,68 @@
+{
+    "stocks": [
+        {
+            "code": "sh600519",
+            "name": "示例股票1",
+            "cost": 100.0
+        },
+        {
+            "code": "sz000858",
+            "name": "示例股票2",
+            "cost": 50.0
+        }
+    ],
+    "candidates": [
+        {
+            "code": "sh600519",
+            "name": "贵州茅台"
+        },
+        {
+            "code": "sz000858",
+            "name": "五粮液"
+        }
+    ],
+    "push": {
+        "pushplus": {
+            "enabled": true,
+            "token": "YOUR_PUSHPLUS_TOKEN"
+        },
+        "dingtalk": {
+            "enabled": false,
+            "access_token": "YOUR_ACCESS_TOKEN",
+            "secret": "YOUR_SECRET"
+        },
+        "feishu": {
+            "enabled": false,
+            "webhook": "YOUR_WEBHOOK_URL"
+        },
+        "wecom": {
+            "enabled": false,
+            "webhook": "YOUR_WEBHOOK_URL"
+        }
+    },
+    "monitor": {
+        "profit_threshold": 0.05,
+        "loss_threshold": 0.0685,
+        "check_interval": 1200,
+        "strategies": {
+            "profit_loss": true,
+            "macd": true,
+            "rsi": true,
+            "ma": true,
+            "do_t": true
+        },
+        "t_strategy": {
+            "threshold": 0.025,
+            "monitor_periods": [
+                {
+                    "start": "09:30",
+                    "end": "09:40"
+                },
+                {
+                    "start": "14:25",
+                    "end": "14:35"
+                }
+            ]
+        }
+    }
+}

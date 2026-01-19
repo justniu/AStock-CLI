@@ -1,0 +1,57 @@
+# 数据文件
+data/*
+!data/.gitkeep
+
+# 虚拟环境
+.venv/
+venv/
+env/
+
+# 缓存文件
+__pycache__/
+*.pyc
+
+# 日志文件
+*.log
+
+# 系统文件
+.DS_Store
+
+# 分析报告 (自动生成)
+analysis_report.md
+analysis_report_improved.md
+stock_selection_report.md
+backtest_report.md
+quick_select_report.md
+
+# 临时文件和缓存
+*.tmp
+*.temp
+.cache/
+
+# Python 编译文件
+*.pyc
+__pycache__/
+*.pyo
+*.pyd
+
+# IDE 配置文件
+.vscode/
+.idea/
+*.swp
+*.swo
+
+# Jupyter Notebook 检查点
+.ipynb_checkpoints/
+
+# 测试覆盖率报告
+htmlcov/
+.coverage
+.pytest_cache/
+
+# 打包文件
+build/
+dist/
+*.egg-info/
+
+config.json

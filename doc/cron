@@ -1,0 +1,8 @@
+# 腾讯云监控组件（保留）
+*/5 * * * * flock -xn /tmp/stargate.lock -c '/usr/local/qcloud/stargate/admin/start.sh > /dev/null 2>&1 &'
+
+# 股票监控脚本
+# 功能：周一到周五，9:00-15:59 每分钟尝试运行一次
+# 说明：脚本内部已集成交易时间判断（9:30-11:30, 13:00-15:00）和频率控制，非交易时间会直接退出。
+# 注意：请确保 python3 和脚本路径 (/root/my_scripts/) 与你服务器实际环境一致
+* 9-15 * * 1-5 python3 /root/my_scripts/profit_loss_monitor.py >> /root/my_scripts/data/cron.log 2>&1
