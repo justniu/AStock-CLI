@@ -181,14 +181,77 @@ class StockMonitor:
             
         return None
 
-    def can_send(self, stock_code):
-        """检查是否满足发送间隔"""
-        last_time = self.status.get(stock_code, 0)
-        interval = self.config.monitor_settings.get('check_interval', 1200) # 默认20分钟
+    def can_send(self, stock_code, suffix=''):
+        """
+        检查是否满足发送间隔
+        suffix: 状态键值后缀，用于区分不同类型的策略 (如 '_t')
+        """
+        key = f"{stock_code}{suffix}"
+        last_time = self.status.get(key, 0)
+        
+        if suffix == '_t':
+            # 做T策略默认间隔 5 分钟 (300秒)
+            interval = self.config.monitor_settings.get('t_strategy', {}).get('check_interval', 300)
+        else:
+            # 常规策略默认间隔 20 分钟 (1200秒)
+            interval = self.config.monitor_settings.get('check_interval', 1200)
+            
         return time.time() - last_time >= interval
 
+    def check_t_signals(self, stock_info, df):
+        """检查做T策略信号"""
+        signals = []
+        if not self.strategies.get('do_t', True) or not self.is_t_monitor_time():
+            return signals
+
+        try:
+            td_open = None
+            td_close = None
+            td_high = None
+            td_low = None
+            
+            # 尝试从 df 获取扩展字段
+            if 'td_open' in df.columns:
+                td_open = df.iloc[-1].get('td_open')
+                td_close = df.iloc[-1].get('td_close')
+                td_high = df.iloc[-1].get('td_high')
+                td_low = df.iloc[-1].get('td_low')
+
+            # 如果数据不全，尝试通过 1m 接口补全
+            if not td_open or td_open <= 0 or not td_high:
+                try:
+                    df_1m = get_price(stock_info['code'], frequency='1m', count=1)
+                    if not df_1m.empty:
+                        td_open = df_1m.iloc[-1].get('td_open', 0) or df_1m.iloc[0]['open']
+                        td_close = df_1m.iloc[-1].get('td_close', df_1m.iloc[-1]['close'])
+                        td_high = df_1m.iloc[-1].get('td_high', 0)
+                        td_low = df_1m.iloc[-1].get('td_low', 0)
+                except Exception as ex:
+                    print(f"[error] T monitor fallback failed: {ex}")
+            
+            if td_open and td_open > 0:
+                threshold = self.config.monitor_settings.get('t_strategy', {}).get('threshold', 0.025)
+                
+                # 检查急涨 (High vs Open)
+                if td_high and td_high > 0:
+                    high_pct = (td_high - td_open) / td_open
+                    if high_pct >= threshold:
+                        curr_pct = (td_close - td_open) / td_open
+                        signals.append(f"⚡ **日内急涨**：最高涨幅 {high_pct*100:.2f}% (当前 {curr_pct*100:.2f}%) —— **关注高抛机会 (做T)**")
+                        
+                # 检查急跌 (Low vs Open)
+                if td_low and td_low > 0:
+                    low_pct = (td_low - td_open) / td_open
+                    if low_pct <= -threshold:
+                        curr_pct = (td_close - td_open) / td_open
+                        signals.append(f"📉 **日内急跌**：最低跌幅 {abs(low_pct)*100:.2f}% (当前 {curr_pct*100:.2f}%) —— **关注低吸机会 (做T)**")
+        except Exception as e:
+            print(f"[error] T monitor calc failed: {e}")
+            
+        return signals
+
     def check_signals(self, stock_info, df, indicators):
-        """检查是否触发策略信号"""
+        """检查是否触发常规策略信号"""
         signals = []
         pos_count = 0
         neg_count = 0
@@ -244,33 +307,7 @@ class StockMonitor:
                     signals.append(f"💧 **跌破 MA5**：失守短期均线 —— **短线走弱，谨慎持有**")
                     neg_count += 1
 
-        # 5. 做T监控 (日内急涨急跌)
-        if self.strategies.get('do_t', True) and self.is_t_monitor_time():
-            try:
-                td_open = None
-                td_close = None
-                if 'td_open' in df.columns and 'td_close' in df.columns:
-                    td_open = df.iloc[-1]['td_open']
-                    td_close = df.iloc[-1]['td_close']
-                if not td_open or td_open <= 0:
-                    try:
-                        df_1m = get_price(stock_info['code'], frequency='1m', count=1)
-                        if not df_1m.empty:
-                            td_open = df_1m.iloc[-1].get('td_open', 0) or df_1m.iloc[0]['open']
-                            td_close = df_1m.iloc[-1].get('td_close', df_1m.iloc[-1]['close'])
-                    except Exception as ex:
-                        print(f"[error] T monitor fallback failed: {ex}")
-                if td_open and td_open > 0 and td_close is not None:
-                    change_pct = (td_close - td_open) / td_open
-                    threshold = self.config.monitor_settings.get('t_strategy', {}).get('threshold', 0.025)
-                    if change_pct >= threshold:
-                        signals.append(f"⚡ **日内急涨**：较今开上涨 {change_pct*100:.2f}% —— **关注高抛机会 (做T)**")
-                        neg_count += 1
-                    elif change_pct <= -threshold:
-                        signals.append(f"📉 **日内急跌**：较今开下跌 {abs(change_pct)*100:.2f}% —— **关注低吸机会 (做T)**")
-                        pos_count += 1
-            except Exception as e:
-                print(f"[error] T monitor calc failed: {e}")
+        # T策略已移除，改用 check_t_signals 独立检查
 
         if pos_count >= 2 and pos_count > neg_count:
             signals.insert(0, "🔥 **强烈建议**：多信号共振（偏多） —— **建议关注买入/加仓机会**")
@@ -400,6 +437,15 @@ class StockMonitor:
                         messages.append(msg)
                         # 记录发送时间
                         self.status[code] = time.time()
+                
+                # 3. 做T策略监控 (独立状态检查)
+                if self.can_send(code, suffix='_t'):
+                    t_signals = self.check_t_signals(stock, df)
+                    if t_signals:
+                        msg = f"**{name} ({code})**\n" + "\n".join([f"- {s}" for s in t_signals])
+                        messages.append(msg)
+                        # 记录发送时间 (带后缀)
+                        self.status[f"{code}_t"] = time.time()
                     
             except Exception as e:
                 print(f"[error] Monitor failed for {stock['name']}: {e}")

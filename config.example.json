@@ -53,6 +53,7 @@
         },
         "t_strategy": {
             "threshold": 0.025,
+            "check_interval": 300,
             "monitor_periods": [
                 {
                     "start": "09:30",
